@@ -18,8 +18,6 @@ spec:
       labels:
         app: ops-health
     spec:
-      imagePullSecrets:
-        - name: ghcr-pull
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -37,9 +35,12 @@ spec:
               value: Asia/Kolkata
             - name: DATABASE_PATH
               value: /data/health.db
-          envFrom:
-            - secretRef:
-                name: ops-health-config
+            - name: ADMIN_USERNAME
+              value: admin
+            - name: ADMIN_PASSWORD
+              value: change-me
+            - name: SESSION_SECRET
+              value: replace-this-session-secret
           volumeMounts:
             - name: data
               mountPath: /data
@@ -61,7 +62,7 @@ spec:
               memory: 128Mi
             limits:
               cpu: "500m"
-              memory: 256Mi
+              memory: 512Mi
       volumes:
         - name: data
           persistentVolumeClaim:
