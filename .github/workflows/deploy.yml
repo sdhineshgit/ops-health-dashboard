@@ -126,7 +126,7 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($adminUser)) { $adminUser = "admin" }
           kubectl apply -f deploy/k3s/namespace.yaml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          kubectl -n ops-health create secret docker-registry ghcr-pull --docker-server=ghcr.io --docker-username="${{ github.actor }}" --docker-password="$env:GHCR_PULL_TOKEN" --dry-run=client -o yaml | kubectl apply -f -
+          kubectl -n ops-health create secret docker-registry registry-pull --docker-server=ghcr.io --docker-username="${{ github.actor }}" --docker-password="$env:GHCR_PULL_TOKEN" --dry-run=client -o yaml | kubectl apply -f -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           kubectl -n ops-health create secret generic ops-health-config --from-literal=ADMIN_USERNAME="$adminUser" --from-literal=ADMIN_PASSWORD="$env:ADMIN_PASSWORD" --from-literal=SESSION_SECRET="$env:SESSION_SECRET" --dry-run=client -o yaml | kubectl apply -f -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

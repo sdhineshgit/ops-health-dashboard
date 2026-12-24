@@ -41,52 +41,61 @@ def _decode(raw: str) -> bytes:
     return base64.urlsafe_b64decode(raw + padding)
 
 
-def issue_token(username: str) -> str:
+def issue_token(username: str, role: str) -> str:
     payload = json.dumps(
-        {"u": username, "exp": int(time.time()) + SESSION_HOURS * 3600},
+        {"u": username, "r": role, "exp": int(time.time()) + SESSION_HOURS * 3600},
         separators=(",", ":"),
     ).encode()
     signature = hmac.new(session_secret().encode(), payload, hashlib.sha256).digest()
     return f"{_encode(payload)}.{_encode(signature)}"
 
 
-def token_is_valid(token: str | None) -> bool:
+def read_token(token: str | None) -> dict | None:
     if not token or "." not in token:
-        return False
+        return None
     try:
         payload_raw, signature_raw = token.split(".", 1)
         payload = _decode(payload_raw)
         expected = hmac.new(session_secret().encode(), payload, hashlib.sha256).digest()
         if not hmac.compare_digest(expected, _decode(signature_raw)):
-            return False
+            return None
         data = json.loads(payload)
-        if data.get("u") != admin_username():
-            return False
-        return int(data.get("exp", 0)) >= int(time.time())
+        if int(data.get("exp", 0)) < int(time.time()):
+            return None
+        role = data.get("r")
+        username = data.get("u")
+        if role not in {"admin", "user"} or not username:
+            return None
+        return {"username": username, "role": role}
     except Exception:
-        return False
+        return None
+
+
+def current_user(request: Request) -> dict | None:
+    return read_token(request.cookies.get(COOKIE))
 
 
 def is_admin(request: Request) -> bool:
-    if not admin_password():
-        return False
-    return token_is_valid(request.cookies.get(COOKIE))
+    user = current_user(request)
+    return bool(user and user["role"] == "admin")
 
 
 def require_admin(request: Request) -> None:
-    if not admin_password():
-        raise HTTPException(
-            status_code=503,
-            detail="Admin login is not configured. Set ADMIN_PASSWORD.",
-        )
-    if not token_is_valid(request.cookies.get(COOKIE)):
+    if not is_admin(request):
         raise HTTPException(status_code=401, detail="Admin login is required.")
 
 
-def set_admin_cookie(response: Response, username: str) -> None:
+def require_user(request: Request) -> dict:
+    user = current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Sign in to make changes.")
+    return user
+
+
+def set_session_cookie(response: Response, username: str, role: str) -> None:
     response.set_cookie(
         COOKIE,
-        issue_token(username),
+        issue_token(username, role),
         httponly=True,
         samesite="lax",
         max_age=SESSION_HOURS * 3600,
